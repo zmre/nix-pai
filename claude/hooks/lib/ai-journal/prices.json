@@ -1,0 +1,56 @@
+{
+  "_comment": "USD per million tokens. Each model maps to a list of dated entries; the entry with the latest `from` <= request date applies. Add a NEW entry when prices change so historical costs stay correct. Cache writes default to 1.25x (5m) / 2x (1h) of input. `longContext` switches all rates for a request whose prompt (input + cache read + cache writes) exceeds `threshold`. `fastMultiplier` applies when usage.speed == 'fast'. `webSearchPer1k` is the server web-search fee (USD per 1000 searches). Calibrated against Claude Code cost-state costUSD.",
+  "defaults": {
+    "cacheWrite5mMultiplier": 1.25,
+    "cacheWrite1hMultiplier": 2,
+    "webSearchPer1k": 10
+  },
+  "models": {
+    "claude-fable-5-2": [
+      { "from": "2025-01-01", "input": 8, "output": 40, "cacheRead": 0.2, "contextWindow": 1000000 }
+    ],
+    "claude-fable-5-1": [
+      { "from": "2025-01-01", "input": 10, "output": 50, "cacheRead": 1.0, "contextWindow": 1000000 }
+    ],
+    "claude-fable-5": [
+      { "from": "2025-01-01", "input": 10, "output": 50, "cacheRead": 1.0, "contextWindow": 1000000 }
+    ],
+    "claude-opus-5-5": [
+      { "from": "2025-01-01", "input": 4, "output": 20, "cacheRead": 0.2, "fastMultiplier": 2, "contextWindow": 1000000 }
+    ],
+    "claude-opus-5": [
+      { "from": "2025-01-01", "input": 5, "output": 25, "cacheRead": 0.5, "contextWindow": 1000000 }
+    ],
+    "claude-opus-4-8": [
+      { "from": "2025-01-01", "input": 5, "output": 25, "cacheRead": 0.5, "contextWindow": 1000000 }
+    ],
+    "claude-opus-4-7": [
+      { "from": "2025-01-01", "input": 5, "output": 25, "cacheRead": 0.5, "contextWindow": 1000000 }
+    ],
+    "claude-opus-4-6": [
+      { "from": "2025-01-01", "input": 5, "output": 25, "cacheRead": 0.5, "contextWindow": 1000000 }
+    ],
+    "claude-sonnet-5-5": [
+      { "from": "2025-01-01", "input": 2, "output": 10, "cacheRead": 0.1, "contextWindow": 1000000 }
+    ],
+    "claude-sonnet-5": [
+      { "from": "2025-01-01", "input": 2, "output": 10, "cacheRead": 0.2, "contextWindow": 1000000 }
+    ],
+    "claude-sonnet-4-6": [
+      { "from": "2025-01-01", "input": 3, "output": 15, "cacheRead": 0.3, "contextWindow": 1000000 }
+    ],
+    "claude-haiku-5-5": [
+      {
+        "from": "2025-01-01",
+        "input": 0.1,
+        "output": 0.5,
+        "cacheRead": 0.01,
+        "contextWindow": 1000000,
+        "longContext": { "threshold": 100000, "input": 0.5, "output": 2.5, "cacheRead": 0.05 }
+      }
+    ],
+    "claude-haiku-4-5": [
+      { "from": "2025-01-01", "input": 1, "output": 5, "cacheRead": 0.1, "contextWindow": 200000 }
+    ]
+  }
+}

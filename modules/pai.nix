@@ -87,6 +87,13 @@ in {
       mcpJsonFile = pkgs.writeText "mcp.json" mcpJsonContent;
       opencodeJsonFile = pkgs.writeText "opencode-config.json" opencodeJsonContent;
 
+      # AI usage journal runtime config, read by claude/hooks/ai-journal.js
+      # (and the ai-journal CLI) from $out/claude/ai-journal.json.
+      aiJournalCfg = perSystemConfig.pai.aiJournal;
+      aiJournalJsonFile = pkgs.writeText "ai-journal.json" (builtins.toJSON {
+        inherit (aiJournalCfg) dir localProviders equivalentRates contextWindows;
+      });
+
       # Generate sandbox settings with bypass mode allowed
       sandboxSettingsJsonContent = builtins.toJSON (
         lib.filterAttrsRecursive (name: value: value != null) (
@@ -380,6 +387,20 @@ in {
             [ -f $out/claude/hooks/fleet-track.sh ] && chmod +x $out/claude/hooks/fleet-track.sh
           ''}
 
+          # AI usage journal: ship its config, or drop the hook + library
+          # entirely when disabled so nothing is compiled or registered.
+          ${
+            if aiJournalCfg.enable
+            then ''
+              cp ${aiJournalJsonFile} $out/claude/ai-journal.json
+              chmod u+w $out/claude/ai-journal.json
+            ''
+            else ''
+              rm -f $out/claude/hooks/ai-journal.ts
+              rm -rf $out/claude/hooks/lib/ai-journal
+            ''
+          }
+
           # Copy generated JSON config files from writeText derivations
           # Files need chmod u+w since nix store sources are read-only
           cp ${settingsJsonFile} $out/claude/settings.json
@@ -447,6 +468,17 @@ in {
           mkdir -p $out/opencode
           cp ${opencodeJsonFile} $out/opencode/config.json
           chmod u+w $out/opencode/config.json
+
+          # AI usage journal opencode plugin: on session idle it spawns
+          # `ai-journal sync-opencode` detached. opencode loads plugins from
+          # $OPENCODE_CONFIG_DIR/plugins (set by the -priv wrapper).
+          ${lib.optionalString aiJournalCfg.enable ''
+            mkdir -p $out/opencode/plugins
+            cp "${localsrc}/opencode/plugin/ai-journal.js" $out/opencode/plugins/ai-journal.js
+            chmod u+w $out/opencode/plugins/ai-journal.js
+            substituteInPlace $out/opencode/plugins/ai-journal.js \
+                --replace-quiet @paiBasePath@ "$out"
+          ''}
 
           # Link agents and skills from claude to opencode
           ln -s $out/claude/agents $out/opencode/agent
@@ -702,6 +734,13 @@ in {
             '
           echo "Hook pre-compilation complete (using Node.js runtime)."
 
+          # ai-journal CLI: the compiled hook doubles as the CLI entry point
+          # (node shebang set above). Exposed like pai-fleet.
+          ${lib.optionalString aiJournalCfg.enable ''
+            chmod +x $out/claude/hooks/ai-journal.js
+            ln -s $out/claude/hooks/ai-journal.js $out/bin/ai-journal
+          ''}
+
         '';
       };
     in {
@@ -904,6 +943,12 @@ in {
             type = "command";
             command = "@paiBasePath@/claude/hooks/fleet-track.sh ${event}";
           };
+        # AI usage journal hook (Stop/SessionEnd ingest, SessionStart sweep).
+        aiJournal = event:
+          lib.optional perSystemConfig.pai.aiJournal.enable {
+            type = "command";
+            command = "@paiBasePath@/claude/hooks/ai-journal.js hook ${event}";
+          };
       in
         {
           UserPromptSubmit = lib.mkBefore [
@@ -931,7 +976,8 @@ in {
                     command = "@paiBasePath@/claude/hooks/initialize-pai-session.js";
                   }
                 ]
-                ++ fleet "SessionStart";
+                ++ fleet "SessionStart"
+                ++ aiJournal "SessionStart";
             }
           ];
           Stop = lib.mkBefore [
@@ -947,7 +993,8 @@ in {
                     command = "@paiBasePath@/claude/hooks/capture-all-events.js --event-type Stop";
                   }
                 ]
-                ++ fleet "Stop";
+                ++ fleet "Stop"
+                ++ aiJournal "Stop";
             }
           ];
           PermissionRequest = lib.mkBefore [
@@ -976,9 +1023,11 @@ in {
               hooks = fleet "PostToolUse";
             }
           ];
+        }
+        // lib.optionalAttrs (perSystemConfig.pai.fleet.enable || perSystemConfig.pai.aiJournal.enable) {
           SessionEnd = lib.mkBefore [
             {
-              hooks = fleet "SessionEnd";
+              hooks = fleet "SessionEnd" ++ aiJournal "SessionEnd";
             }
           ];
         };

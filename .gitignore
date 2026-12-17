@@ -68,3 +68,7 @@ history/
 result
 settings.local.json
 .claude/
+
+# A common global ignore pattern for SQLite journals ("*-journal") would
+# otherwise hide the AI usage journal sources.
+!ai-journal/

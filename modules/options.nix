@@ -204,6 +204,81 @@
           };
         };
 
+        aiJournal = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = ''
+              Record Claude Code and opencode usage as an hledger journal:
+              tokens per provider/model/kind with list-price cost, tool calls,
+              skills, subagents, time, lines of code and context size. One
+              transaction per (session, local day, effort level). Adds
+              Stop/SessionEnd/SessionStart hooks, the `ai-journal` CLI
+              (backfill, sync-opencode, verify) and an opencode plugin.
+              Private and local only.
+            '';
+          };
+          dir = lib.mkOption {
+            type = lib.types.str;
+            default = "~/.claude/journals";
+            description = ''
+              Journal directory: ai.journal (declarations + includes),
+              YYYY-MM.journal month files and .state/. Overridable at runtime
+              with AI_JOURNAL_DIR or `ai-journal --dir`.
+            '';
+          };
+          localProviders = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = ["avalon" "localhost" "ollama" "lmstudio"];
+            description = ''
+              Providers treated as local: their tokens are priced at $0 and an
+              extra `ai-equivalent:<provider>:<model>` posting records what the
+              usage would have cost at `equivalentRates`.
+            '';
+          };
+          equivalentRates = lib.mkOption {
+            type = lib.types.submodule {
+              options = {
+                input = lib.mkOption {
+                  type = lib.types.number;
+                  default = 2;
+                  description = "USD per million fresh input tokens.";
+                };
+                output = lib.mkOption {
+                  type = lib.types.number;
+                  default = 10;
+                  description = "USD per million output tokens (incl. thinking).";
+                };
+                cacheRead = lib.mkOption {
+                  type = lib.types.number;
+                  default = 0.1;
+                  description = "USD per million cache-read tokens.";
+                };
+                cacheWrite = lib.mkOption {
+                  type = lib.types.number;
+                  default = 2.5;
+                  description = "USD per million cache-write tokens.";
+                };
+              };
+            };
+            default = {};
+            description = ''
+              Flat reference rates for local-model `ai-equivalent:*` postings (a separate root;
+              query real usage with `hledger bal '^ai:' -B`).
+              Defaults to claude-sonnet-5-5 list prices.
+            '';
+          };
+          contextWindows = lib.mkOption {
+            type = lib.types.attrsOf lib.types.int;
+            default = {};
+            example = {"avalon:qwen38-flash-next-ud-q4" = 131072;};
+            description = ''
+              Context-window sizes for models the price table doesn't know
+              (keyed by `provider:model` or `model`), used for ai:context:max.
+            '';
+          };
+        };
+
         # MCP servers configuration - generated as mcp.json at build time
         mcpServers = lib.mkOption {
           type = lib.types.attrsOf (lib.types.submodule {
