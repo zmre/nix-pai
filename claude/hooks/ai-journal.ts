@@ -2,11 +2,11 @@
 /**
  * AI usage journal: hook entry point and `ai-journal` CLI.
  *
- * Records Claude Code and opencode usage as hledger plain-text accounting
+ * Records Claude Code, Codex and opencode usage as hledger plain-text accounting
  * (tokens, list-price cost, tools, skills, agents, time, lines, context).
  * Enabled via `pai.aiJournal.enable`; see lib/ai-journal/ for the logic.
  *
- * Hook usage (settings.json):  ai-journal.js hook Stop|SessionEnd|SessionStart
+ * Hook usage (settings.json):  ai-journal.js hook Stop|SessionEnd|SessionStart|Codex
  * CLI usage:                   ai-journal backfill | sync-opencode | verify
  */
 import { main } from './lib/ai-journal/cli';

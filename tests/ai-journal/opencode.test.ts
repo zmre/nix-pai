@@ -124,7 +124,7 @@ describe('opencode grouping', () => {
     expect(qty(j, 'ai:prompts')).toBe(1);
     if (hledgerAvailable()) {
       hledger(cfg, 'check');
-      expect(hledger(cfg, 'bal', 'ai-equivalent', '-N')).toContain('$');
+      expect(hledger(cfg, 'bal', 'ai-equivalent', '-N', '--commodity-style=$1.000000')).toContain('$0.001600');
       // the anchored query excludes the equivalent root
       expect(hledger(cfg, 'bal', '^ai:', '-B', '-N', '--depth', '1')).not.toContain('equivalent');
     }

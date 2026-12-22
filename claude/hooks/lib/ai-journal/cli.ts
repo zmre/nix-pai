@@ -2,7 +2,7 @@
  * ai-journal command dispatcher (shared by the hook entry point and the
  * `ai-journal` CLI binary; both are the same compiled file).
  *
- *   ai-journal hook <Stop|SessionEnd|SessionStart>   (reads hook JSON on stdin)
+ *   ai-journal hook <Stop|SessionEnd|SessionStart|Codex>   (reads hook JSON on stdin)
  *   ai-journal maintenance [--except <sessionId>]    sweep idle sessions + opencode sync
  *   ai-journal backfill                              ingest all Claude transcripts
  *   ai-journal sync-opencode                         write closed opencode groups
@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readStdin } from '../stdin';
 import { backfill, processSession, sweep } from './claude';
+import { codexHook } from './codex';
 import { type AiJournalConfig, loadConfig } from './config';
 import { ensureJournalDir, logError, monthFiles } from './journal';
 import { syncOpencode } from './opencode';
@@ -49,8 +50,8 @@ commands:
   verify [--days 30] [--threshold 1]
                                compare computed cost with Claude Code's costUSD
   maintenance [--except ID]    flush idle sessions, prune state, sync opencode
-  hook <Stop|SessionEnd|SessionStart>
-                               Claude Code hook entry (JSON on stdin)
+  hook <Stop|SessionEnd|SessionStart|Codex>
+                               Claude Code or Codex hook entry (JSON on stdin)
   status                       show journal location and sizes
 
 options:
@@ -79,6 +80,8 @@ async function runHook(cfg: AiJournalConfig, event: string): Promise<void> {
   const sessionId: string | undefined = input.session_id;
   const transcript: string | undefined = input.transcript_path;
   switch (event) {
+    case 'Codex':
+      return codexHook(cfg, input);
     case 'Stop':
       if (sessionId && transcript) processSession(cfg, sessionId, transcript, { flush: false, lockTimeoutMs: 1500 });
       return;

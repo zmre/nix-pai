@@ -6,6 +6,10 @@
     "webSearchPer1k": 10
   },
   "models": {
+    "gpt-6.3-astra": [
+      { "from": "2026-12-22", "input": 8, "output": 40, "cacheRead": 0.4, "contextWindow": 1050000,
+        "longContext": { "threshold": 272000, "input": 16, "output": 60, "cacheRead": 0.8 } }
+    ],
     "claude-fable-5-2": [
       { "from": "2025-01-01", "input": 8, "output": 40, "cacheRead": 0.2, "contextWindow": 1000000 }
     ],

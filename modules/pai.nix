@@ -249,7 +249,6 @@ in {
         then ''$(secret-tool lookup api '${secretname}' 2>/dev/null | tr -d \"\n\")''
         else ''$(security find-generic-password -l '${secretname}' -g -w 2>/dev/null | tr -d \"\n\")'';
 
-      # needs to be rw, so this fails: --set CODEX_HOME $out/codex \
       mkWrapSecret = binary: ''
         [ -e $out/bin/${binary} ] && makeWrapper $out/bin/${binary} $out/bin/${perSystemConfig.pai.commandName}-${binary} \
         ${lib.concatStringsSep " " (lib.mapAttrsToList (
@@ -258,7 +257,7 @@ in {
           --prefix PATH : "$out/bin:${localPath}" \
           --set-default CODEX_OSS_BASE_URL "${perSystemConfig.pai.ollamaServer}/v1" \
           --set-default GEMINI_CLI_SYSTEM_DEFAULTS_PATH $out/gemini/settings-defaults.json \
-          --set CODEX_MANAGED_CONFIG_PATH $out/codex/managed_config.toml \
+          ${lib.optionalString (binary == "codex") ''--run "source $out/codex/wrapper.sh"''} \
           --set-default OLLAMA_HOST "${perSystemConfig.pai.ollamaServer}" \
           --set-default OLLAMA_API_URL "${perSystemConfig.pai.ollamaServer}"
       '';
@@ -457,7 +456,7 @@ in {
           chmod -R u+w $out/claude/skills $out/claude/hooks $out/claude/agents $out/claude/commands
 
           mkdir -p "$out/codex"
-          cp  "${localsrc}/codex/managed_config.toml" "$out/codex"
+          install -m644 "${localsrc}/codex/wrapper.sh" "$out/codex/wrapper.sh"
           mkdir -p "$out/gemini"
           cp "${localsrc}/gemini/settings-defaults.json" "$out/gemini/"
           cp "${localsrc}/claude/skills/CORE/SKILL.md" "$out/gemini/GEMINI.md"
@@ -601,11 +600,11 @@ in {
           substituteInPlace $out/gemini/settings-defaults.json \
               --replace-quiet @ollamaHost@ '${perSystemConfig.pai.ollamaServer}' \
               --replace-quiet @paiBasePath@ "$out"
-          substituteInPlace $out/codex/managed_config.toml \
-              --replace-quiet @ollamaHost@ '${perSystemConfig.pai.ollamaServer}' \
-              --replace-quiet @assistantName@ '${perSystemConfig.pai.assistantName}' \
-              --replace-quiet @paiEnvPath@ '${envPathBase}' \
-              --replace-quiet @paiBasePath@ "$out"
+          substituteInPlace $out/codex/wrapper.sh \
+              --replace-fail @ollamaHost@ '${perSystemConfig.pai.ollamaServer}' \
+              --replace-fail @commandName@ '${perSystemConfig.pai.commandName}' \
+              --replace-fail @coreutils@ '${pkgs.coreutils}' \
+              --replace-fail @paiBasePath@ "$out"
 
           # Compute statusline counts at build time (nix store is read-only)
           skills_count=$(find $out/claude/skills -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')

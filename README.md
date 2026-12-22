@@ -298,6 +298,41 @@ But it isn't just a single program, but a collection of AI tools. So if you inst
 * `fabric`,
 * and some others.
 
+### Codex and the usage journal
+
+Set `pai.otherTools.enableCodex = true;` and `pai.aiJournal.enable = true;`
+to record new turns started with `<commandName>-codex`. Launch the wrapper
+interactively and review the seven `ai-journal hook Codex` commands in
+[`/hooks`](https://learn.chatgpt.com/docs/hooks) before using it for automation.
+Codex skips untrusted hooks. Review them again when the Nix store path changes.
+Plain `codex` receives no journal hooks from PAI.
+
+The wrapper keeps your writable `CODEX_HOME`, login and model selection.
+It supplies PAI CORE instructions, a CLAUDE.md fallback for repositories
+without AGENTS.md, a restricted shell environment, and disables prompt
+history. Codex can still write session transcripts. On launch it links the
+packaged skills into `$CODEX_HOME/skills/nix-pai-<commandName>` (default home
+`~/.codex`). Other Codex sessions using that home can also discover those skills.
+Claude-specific hooks and MCP settings stay with Claude.
+
+The journal stores prompt counts, supported local tool calls, subagent starts,
+request usage, peak input context and estimated active time. It excludes prompt
+text, tool arguments and responses. Hosted tools such as web search may be
+absent. Provider, version and reasoning effort are best-effort transcript
+metadata. Stop, interruption and session end flush pending usage. Backfill
+and cost verification remain Claude-specific.
+
+```sh
+hledger -f ~/.claude/journals/ai.journal bal '^ai:' tag:harness=codex
+hledger -f ~/.claude/journals/ai.journal bal '^ai:openai:' tag:harness=codex -B --commodity-style='$1.000000'
+```
+
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+estimates use standard API rates, including the long-context tier above
+272,000 input tokens and 30-minute cache writes. They exclude subscription
+fees, priority processing and tool fees. Unknown models retain token counts
+with an `unpriced` tag.
+
 ### get-shit-done (GSD)
 
 [get-shit-done](https://github.com/gsd-build/get-shit-done) is a meta-prompting / spec-driven development system. It installs skills, hooks, and slash commands into a target project so the agent (Claude Code, OpenCode, Codex, Gemini, …) can drive a full PRD → plan → milestones → execution loop.

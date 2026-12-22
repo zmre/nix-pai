@@ -210,7 +210,7 @@ export function isEmpty(seg: Segment): boolean {
 export const EQUIVALENT_ROOT = 'ai-equivalent';
 
 export interface TxnMeta {
-  harness: 'claude-code' | 'opencode';
+  harness: 'claude-code' | 'opencode' | 'codex';
   title: string;
   project: string;
   hv: string;

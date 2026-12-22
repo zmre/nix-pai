@@ -209,10 +209,12 @@
             type = lib.types.bool;
             default = false;
             description = ''
-              Record Claude Code and opencode usage as an hledger journal:
+              Record Claude Code, Codex and opencode usage as an hledger journal:
               tokens per provider/model/kind with list-price cost, tool calls,
-              skills, subagents, time, lines of code and context size. One
-              transaction per (session, local day, effort level). Adds
+              skills, subagents, time, lines of code and context size where available. One
+              transaction per (session, local day, effort level) for Claude.
+              The named Codex wrapper registers per-turn journal hooks
+              that require review in `/hooks`. Adds Claude
               Stop/SessionEnd/SessionStart hooks, the `ai-journal` CLI
               (backfill, sync-opencode, verify) and an opencode plugin.
               Private and local only.
