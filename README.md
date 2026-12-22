@@ -319,8 +319,24 @@ The journal stores prompt counts, supported local tool calls, subagent starts,
 request usage, peak input context and estimated active time. It excludes prompt
 text, tool arguments and responses. Hosted tools such as web search may be
 absent. Provider, version and reasoning effort are best-effort transcript
-metadata. Stop, interruption and session end flush pending usage. Backfill
-and cost verification remain Claude-specific.
+metadata. Stop, interruption and session end flush pending usage. Cost verification remains
+Claude-specific.
+
+Run `ai-journal backfill-codex` to import saved rollouts from `sessions` and
+`archived_sessions` under `CODEX_HOME` (default `~/.codex`). This includes plain
+Codex sessions. Preview in a separate journal with
+`ai-journal backfill-codex --dir "$(mktemp -d)"`. Repeated runs skip recorded
+turns and sessions with older hooks that lack turn IDs. Run again after an
+active turn finishes. Unfinished final turns are deferred for one hour after
+the last event. Files with malformed lines are deferred for repair.
+
+Backfill prefers per-request usage and falls back to older token counts.
+It preserves explicit prompt and tool counts even when usage is unavailable.
+Historical tool names reflect rollout calls (for example, `exec` can wrap
+multiple commands). Standard token price estimates also cover
+[GPT-5.2 Codex](https://developers.openai.com/api/docs/models/gpt-5.2-codex),
+[GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) and
+[GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
 
 ```sh
 hledger -f ~/.claude/journals/ai.journal bal '^ai:' tag:harness=codex

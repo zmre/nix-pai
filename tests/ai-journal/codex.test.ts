@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { codexHook } from '../../claude/hooks/lib/ai-journal/codex';
+import { backfillCodex } from '../../claude/hooks/lib/ai-journal/codex-backfill';
 import { ensureJournalDir, monthFiles } from '../../claude/hooks/lib/ai-journal/journal';
-import { testConfig } from './helpers';
+import { qty, testConfig, tmpDir, txnCount } from './helpers';
 
 function fixture() {
   const cfg = testConfig();
@@ -55,4 +56,73 @@ test('Codex tiers each request, handles missing transcripts, interrupts and resu
   expect(journal()).toContain('544001 TOK @@ $6.528016');
   expect(journal()).toContain('seg:2,');
   expect(journal()).toContain('unpriced:unknown-model');
+});
+
+
+function rollout(archive = false) {
+  const home = tmpDir();
+  const dir = path.join(home, archive ? 'archived_sessions' : 'sessions/2026/12/21');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'rollout.jsonl');
+  const now = Date.parse('2026-12-21T15:00:00Z');
+  function record(type: string, payload: object) {
+    fs.appendFileSync(file, JSON.stringify({ timestamp: new Date(now).toISOString(), type, payload }) + '\n');
+  }
+  record('session_meta', { id: 'session-1', model_provider: 'openai', cli_version: '0.179.0' });
+  return { ...fixture(), home, file, now, record };
+}
+
+test('backfill prefers request records, ignores duplicate snapshots and resumes live numbering', async () => {
+  const { cfg, home, record, journal, send } = rollout();
+  record('turn_context', { model: 'gpt-6.2-sol', turn_id: 'turn-1' });
+  record('event_msg', { type: 'item_completed', item: { type: 'UserMessage', content: 'PRIVATE' } });
+  record('event_msg', { type: 'user_message', message: 'PRIVATE' });
+  const usage = { input_tokens: 100, cached_input_tokens: 40, output_tokens: 30 };
+  for (let i = 0; i < 2; i++) {
+    record('token_usage_record', { model: 'gpt-6.3-astra', usage, response_id: 'r1', turn_id: 'turn-1' });
+    record('event_msg', { type: 'token_count', info: { last_token_usage: usage, total_token_usage: { total_tokens: 130 } } });
+  }
+  record('event_msg', { type: 'task_complete', turn_id: 'turn-1' });
+  expect((await backfillCodex(cfg, home)).transactions).toBe(1);
+  expect(qty(journal(), 'ai:prompts')).toBe(1);
+  expect(qty(journal(), 'ai:api-requests')).toBe(1);
+  expect(qty(journal(), 'ai:openai:gpt-6.3-astra:input:fresh')).toBe(60);
+  expect(journal()).not.toContain('PRIVATE');
+  expect((await backfillCodex(cfg, home)).transactions).toBe(0);
+  send('UserPromptSubmit', { turn_id: 'turn-2' });
+  send('Stop');
+  expect(journal()).toContain('seg:2, turn:turn-2');
+});
+
+test('archived legacy rollouts deduplicate usage refreshes and recover cumulative deltas', async () => {
+  const { cfg, home, record, journal } = rollout(true);
+  record('turn_context', { model: 'gpt-5.2-codex' });
+  for (const n of [100, 100, 150]) {
+    record('event_msg', { type: 'token_count', info: {
+      total_token_usage: { input_tokens: n, total_tokens: n },
+      last_token_usage: n === 100 ? { input_tokens: 100 } : null,
+    } });
+  }
+  expect((await backfillCodex(cfg, home)).transactions).toBe(1);
+  expect(qty(journal(), 'ai:api-requests')).toBe(2);
+  expect(qty(journal(), 'ai:openai:gpt-5.2-codex:input:fresh')).toBe(150);
+});
+
+test('backfill skips live turns and defers unfinished turns, then recovers counts without tokens', async () => {
+  const { cfg, home, record, journal, now, base } = rollout();
+  record('turn_context', { turn_id: base.turn_id });
+  record('event_msg', { type: 'user_message' });
+  record('event_msg', { type: 'task_complete' });
+  for (const hook_event_name of ['UserPromptSubmit', 'Stop']) codexHook(cfg, { ...base, hook_event_name }, now);
+  record('event_msg', { type: 'task_started', turn_id: 'second' });
+  record('response_item', { type: 'message', role: 'user', content: 'instructions' });
+  record('response_item', { type: 'function_call', name: 'shell', arguments: 'PRIVATE' });
+  expect((await backfillCodex(cfg, home, now)).deferred).toBe(1);
+  expect(txnCount(journal())).toBe(1);
+  record('event_msg', { type: 'task_complete' });
+  expect((await backfillCodex(cfg, home, now)).transactions).toBe(1);
+  expect(qty(journal(), 'ai:tools:shell')).toBe(1);
+  expect(journal().match(/ai:prompts/g)).toHaveLength(1);
+  expect(journal()).not.toContain('PRIVATE');
+  expect(journal()).not.toContain(' TOK');
 });

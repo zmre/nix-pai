@@ -216,6 +216,7 @@ export interface TxnMeta {
   hv: string;
   session: string;
   seg: number;
+  turn?: string;
 }
 
 function unitFor(account: string): string {
@@ -260,6 +261,7 @@ export function renderTransaction(cfg: AiJournalConfig, seg: Segment, meta: TxnM
     `hv:${sanitizeTagValue(meta.hv) || 'unknown'}`,
     `session:${meta.session}`,
     `seg:${meta.seg}`,
+    ...(meta.turn ? [`turn:${sanitizeTagValue(meta.turn)}`] : []),
     `effort:${sanitizeTagValue(seg.effort) || 'none'}`,
     ...seg.unpriced.map((m) => `unpriced:${m}`),
   ];
@@ -427,6 +429,7 @@ export function journalHeader(): string {
     'tag hv',
     'tag session',
     'tag seg',
+    'tag turn',
     'tag effort',
     'tag speed',
     'tag agent',

@@ -216,7 +216,7 @@
               The named Codex wrapper registers per-turn journal hooks
               that require review in `/hooks`. Adds Claude
               Stop/SessionEnd/SessionStart hooks, the `ai-journal` CLI
-              (backfill, sync-opencode, verify) and an opencode plugin.
+              (backfill, backfill-codex, sync-opencode, verify) and an opencode plugin.
               Private and local only.
             '';
           };

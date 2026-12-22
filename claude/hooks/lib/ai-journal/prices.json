@@ -6,6 +6,17 @@
     "webSearchPer1k": 10
   },
   "models": {
+    "gpt-5.2-codex": [
+      { "from": "2026-01-01", "input": 1.75, "output": 14, "cacheRead": 0.175, "contextWindow": 400000 }
+    ],
+    "gpt-5.6-sol": [
+      { "from": "2026-08-01", "input": 5, "output": 30, "cacheRead": 0.5, "contextWindow": 1050000,
+        "longContext": { "threshold": 272000, "input": 10, "output": 45, "cacheRead": 1 } }
+    ],
+    "gpt-6.2-sol": [
+      { "from": "2026-12-01", "input": 2, "output": 10, "cacheRead": 0.1, "contextWindow": 1050000,
+        "longContext": { "threshold": 272000, "input": 4, "output": 15, "cacheRead": 0.2 } }
+    ],
     "gpt-6.3-astra": [
       { "from": "2026-12-22", "input": 8, "output": 40, "cacheRead": 0.4, "contextWindow": 1050000,
         "longContext": { "threshold": 272000, "input": 16, "output": 60, "cacheRead": 0.8 } }

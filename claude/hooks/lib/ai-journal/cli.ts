@@ -5,6 +5,7 @@
  *   ai-journal hook <Stop|SessionEnd|SessionStart|Codex>   (reads hook JSON on stdin)
  *   ai-journal maintenance [--except <sessionId>]    sweep idle sessions + opencode sync
  *   ai-journal backfill                              ingest all Claude transcripts
+ *   ai-journal backfill-codex                        ingest saved Codex rollouts
  *   ai-journal sync-opencode                         write closed opencode groups
  *   ai-journal verify [--days N] [--threshold PCT]   compare cost vs Claude Code costUSD
  *
@@ -15,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readStdin } from '../stdin';
 import { backfill, processSession, sweep } from './claude';
+import { backfillCodex } from './codex-backfill';
 import { codexHook } from './codex';
 import { type AiJournalConfig, loadConfig } from './config';
 import { ensureJournalDir, logError, monthFiles } from './journal';
@@ -46,6 +48,7 @@ const USAGE = `usage: ai-journal <command> [options]
 
 commands:
   backfill                     ingest every Claude Code transcript (safe to re-run)
+  backfill-codex               import Codex sessions and archives from CODEX_HOME
   sync-opencode                write closed opencode (session, day) groups
   verify [--days 30] [--threshold 1]
                                compare computed cost with Claude Code's costUSD
@@ -137,6 +140,12 @@ export async function main(argv: string[]): Promise<number> {
       );
       console.log(`journal: ${path.join(cfg.dir, 'ai.journal')}`);
       return rep.errors ? 1 : 0;
+    }
+    case 'backfill-codex': {
+      const r = await backfillCodex(cfg);
+      console.log(`backfill-codex: ${r.files} files, ${r.imported} imported, ${r.transactions} transactions, ` +
+        `${r.known} already recorded, ${r.deferred} deferred, ${r.empty} empty, ${r.malformed} malformed lines, ${r.errors} errors`);
+      return r.errors || r.malformed ? 1 : 0;
     }
     case 'sync-opencode': {
       ensureJournalDir(cfg);

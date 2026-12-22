@@ -7,7 +7,7 @@
  * Enabled via `pai.aiJournal.enable`; see lib/ai-journal/ for the logic.
  *
  * Hook usage (settings.json):  ai-journal.js hook Stop|SessionEnd|SessionStart|Codex
- * CLI usage:                   ai-journal backfill | sync-opencode | verify
+ * CLI usage:                   ai-journal backfill | backfill-codex | sync-opencode | verify
  */
 import { main } from './lib/ai-journal/cli';
 

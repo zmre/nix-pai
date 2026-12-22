@@ -6,7 +6,7 @@ import { agentAccount, localDate, projectFromCwd, toolAccount } from './names';
 import { emptyBreakdown } from './pricing';
 import { addCount, addRequest, isEmpty, newSegment, renderTransaction, touch, type Segment } from './segment';
 
-interface State {
+export interface CodexState {
   next: number;
   provider: string;
   version: string;
@@ -51,19 +51,37 @@ function metadata(file?: string, turn?: string) {
 
 const count = (n: number) => Number.isSafeInteger(n) && n > 0 ? n : 0;
 
+export interface CodexUsage {
+  input_tokens: number;
+  cached_input_tokens: number;
+  cache_write_input_tokens: number;
+  output_tokens: number;
+  reasoning_output_tokens: number;
+}
+
+export function codexTokens(u: CodexUsage) {
+  const tokens = emptyBreakdown();
+  tokens.cacheRead = Math.min(count(u.input_tokens), count(u.cached_input_tokens));
+  tokens.cw = Math.min(count(u.input_tokens) - tokens.cacheRead, count(u.cache_write_input_tokens));
+  tokens.fresh = count(u.input_tokens) - tokens.cacheRead - tokens.cw;
+  tokens.thinking = Math.min(count(u.output_tokens), count(u.reasoning_output_tokens));
+  tokens.text = count(u.output_tokens) - tokens.thinking;
+  return tokens;
+}
+
 export function codexHook(cfg: AiJournalConfig, input: any, now = Date.now()): void {
   const { session_id: id, hook_event_name: event, turn_id: turn } = input;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return;
   const session = `codex-${id}`;
   const file = path.join(stateDir(cfg), 'codex', session);
   const done = withLock(file + '.lock', 2000, () => {
-    const state: State = readJson<State>(file) ?? { next: 1, provider: 'openai', version: 'unknown', seen: [] };
+    const state: CodexState = readJson<CodexState>(file) ?? { next: 1, provider: 'openai', version: 'unknown', seen: [] };
     function flush() {
       const seg = state.segment;
       if (!seg || isEmpty(seg)) return;
       const project = projectFromCwd(input.cwd);
       const text = renderTransaction(cfg, seg, {
-        harness: 'codex', title: project, project, hv: state.version, session, seg: state.next,
+        harness: 'codex', title: project, project, hv: state.version, session, seg: state.next, turn: state.turn,
       });
       const writes = [{ file: monthFileName(seg.date), marker: segMarker(session, state.next), text }];
       if (!appendPending(cfg, writes, true).length) throw new Error('Codex journal write timed out');
@@ -105,13 +123,7 @@ export function codexHook(cfg: AiJournalConfig, input: any, now = Date.now()): v
         seg.effort = meta.effort || 'none';
         seg.provisional = false;
       }
-      const u = input.token_usage;
-      const tokens = emptyBreakdown();
-      tokens.cacheRead = Math.min(count(u.input_tokens), count(u.cached_input_tokens));
-      tokens.cw = Math.min(count(u.input_tokens) - tokens.cacheRead, count(u.cache_write_input_tokens));
-      tokens.fresh = count(u.input_tokens) - tokens.cacheRead - tokens.cw;
-      tokens.thinking = Math.min(count(u.output_tokens), count(u.reasoning_output_tokens));
-      tokens.text = count(u.output_tokens) - tokens.thinking;
+      const tokens = codexTokens(input.token_usage);
       addRequest(seg, cfg, {
         provider: state.provider, model: input.model || 'unknown', tokens, date,
         effort: seg.effort, speed: 'standard', main: !child,
